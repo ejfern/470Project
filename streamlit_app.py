@@ -1,5 +1,7 @@
 import html
 import json
+import string
+import urllib.parse
 
 import streamlit as st
 
@@ -46,7 +48,8 @@ def company_from_url(url):
         slug = url.split("jobs.ashbyhq.com/")[1].split("/")[0]
     except (AttributeError, IndexError):
         return ""
-    return slug.replace("-", " ").title()
+    name = urllib.parse.unquote(slug).replace("-", " ")
+    return name if name != name.lower() else string.capwords(name)
 
 
 def make_snippet(text, max_len=120):
