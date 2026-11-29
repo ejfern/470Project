@@ -7,16 +7,13 @@ import streamlit as st
 
 from knn.build_vectors import build_vectors, INPUT_FILE, NUMBER_OF_JOBS
 from bm25 import build_index, make_query_vector
-from cosine_similarity import search
-
-
+from dot_product import search
 
 def counts_to_text(word_counts):
     words = []
     for word, n in word_counts.items():
         words.extend([word] * n)
     return " ".join(words)
-
 
 def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None):
     if selected_locations:
