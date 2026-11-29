@@ -1,19 +1,23 @@
 import html
 import json
+import pickle
 import string
 import urllib.parse
-
+from pathlib import Path
 import streamlit as st
+from scipy.sparse import load_npz
+from bm25 import make_query_vector
+from dot_product import dot_product, rank_jobs
 
-from knn.build_vectors import build_vectors, INPUT_FILE, NUMBER_OF_JOBS
-from bm25 import build_index, make_query_vector
-from dot_product import search
+INDEX_DIR = Path(__file__).resolve().parent / "knn" / "data" / "search_index"
+
 
 def counts_to_text(word_counts):
     words = []
     for word, n in word_counts.items():
         words.extend([word] * n)
     return " ".join(words)
+
 
 def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None, selected_type=None):
     rows = list(range(len(jobs)))
@@ -27,8 +31,9 @@ def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None,
 
     query = user_query.replace(",", " ").lower()
     query_vector = make_query_vector(vectorizer, query)
+    scores = dot_product(query_vector, job_matrix)
 
-    ranked = search(query_vector, job_matrix[rows], rows)
+    ranked = rank_jobs(rows, scores[rows])
 
     return [(score, jobs[i]) for i, score in ranked if score > 0]
 
@@ -70,27 +75,20 @@ def make_snippet(text, max_len=120):
 
 @st.cache_resource(show_spinner=False)
 def load_jobs():
-    jobs = build_vectors()
-
-    extra = {}
-    with INPUT_FILE.open("r", encoding="utf-8") as f:
-        for i, line in enumerate(f):
-            if i >= NUMBER_OF_JOBS:
-                break
-            job = json.loads(line)
-            extra[job.get("id")] = job
+    with (INDEX_DIR / "jobs.json").open(encoding="utf-8") as source:
+        jobs = json.load(source)
+    with (INDEX_DIR / "vectorizer.pkl").open("rb") as source:
+        vectorizer = pickle.load(source)
+    job_matrix = load_npz(INDEX_DIR / "matrix.npz")
 
     for job in jobs:
-        full = extra.get(job["id"], {})
         job["company"] = company_from_url(job.get("jobUrl"))
-        job["employmentType"] = EMPLOYMENT_TYPES.get(full.get("employmentType"), full.get("employmentType") or "")
-        job["snippet"] = make_snippet(full.get("descriptionPlain") or "")
-        job["remoteLabel"] = remote_label(full.get("isRemote", job.get("isRemote")))
+        employment_type = job["employmentType"]
+        job["employmentType"] = EMPLOYMENT_TYPES.get(employment_type, employment_type)
+        job["remoteLabel"] = remote_label(job.get("isRemote"))
 
     locations = sorted({(job.get("location") or "").strip() for job in jobs} - {""})
     types = sorted({job["remoteLabel"] for job in jobs})
-
-    vectorizer, job_matrix = build_index([counts_to_text(job["word_counts"]) for job in jobs])
 
     return jobs, locations, types, vectorizer, job_matrix
 
