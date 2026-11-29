@@ -2,7 +2,7 @@ import sys
 import flet as ft
 
 from knn.build_vectors import build_vectors 
-from vsm import transform_vector
+from bm25 import transform_vector
 from cosine_similarity import search
 
 
@@ -27,7 +27,7 @@ def find_jobs(user_query, jobs, selected_locations=None):
         text = counts_to_text(job["word_counts"])
         job_texts.append(text)
 
-    # vsm
+    # bm25
     job_vectors, query_vector = transform_vector(job_texts, query)
 
     # cosine similarity
