@@ -10,7 +10,7 @@ K1 = 1.5
 # doc length normalization
 B = 0.75
 
-def transform_vector(jobs, query):
+def build_index(jobs):
     # vectorizer = TfidfVectorizer()
     # job_vectors = vectorizer.fit_transform(jobs)
     # query_vector = vectorizer.transform([query])
@@ -39,11 +39,19 @@ def transform_vector(jobs, query):
     # formula, tf no longer count matrix -> each entry w full bm25 weight
     tf.data = idf[cols] * (counts * (K1 + 1)) / (counts + norm)
 
+    return vectorizer, tf
+
+
+def make_query_vector(vectorizer, query):
     # query vector - binary rep
     query_vector = vectorizer.transform([query])
     query_vector.data = np.ones_like(query_vector.data)
+    return query_vector
 
-    return tf, query_vector
+
+def transform_vector(jobs, query):
+    vectorizer, tf = build_index(jobs)
+    return tf, make_query_vector(vectorizer, query)
 
 # def getSimilarityScore(query_vector, job_vector):
 #     similarities = cosine_similarity(query_vector, job_vector)[0]

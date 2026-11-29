@@ -9,7 +9,7 @@ or other preprocessing
 # calculate cosine similarity btwn query and all jobs
 def calculate_similarity(query_vector, job_vectors):
     # vector of scores
-    scores = cosine_similarity(query_vector, job_vectors)[0]
+    scores = (query_vector @ job_vectors.T).toarray()[0]
 
     return scores
 

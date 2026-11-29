@@ -1,8 +1,30 @@
 import json
 from pathlib import Path
+import re
 
-INPUT_FILE = Path(__file__).resolve().parent / "data" / "cleaned_jobs.jsonl"
-NUMBER_OF_JOBS = 1000
+REQ_WEIGHT = 3
+REQ_HEADING = re.compile(
+    r"qualification|requirement|what we.?re looking for|about you|who you are|what you.?ll need|must have",
+    re.I,
+)
+
+def requirements_text(plain):
+    out, inside = [], False
+    for line in plain.splitlines():
+        raw = line.strip()
+        s = raw.strip(" -•*\t")
+        if not s:
+            continue
+        is_bullet = raw[:1] in "-•*"
+        if not is_bullet and len(s) < 60 and (s.isupper() or s.endswith(":") or REQ_HEADING.search(s)):
+            inside = bool(REQ_HEADING.search(s))   
+            continue
+        if inside:
+            out.append(s)
+    return " ".join(out).lower()
+
+INPUT_FILE = Path(__file__).resolve().parent / "data" / "jobs_5000.jsonl"
+NUMBER_OF_JOBS = 5000
 
 
 def build_vectors():
@@ -14,6 +36,9 @@ def build_vectors():
 
             for word in job["description"].split():
                 word_counts[word] = word_counts.get(word, 0) + 1
+
+            for word in requirements_text(job.get("descriptionPlain") or "").split():
+                word_counts[word] = word_counts.get(word, 0) + (REQ_WEIGHT - 1)
 
             bow_vectors.append(
                 {

@@ -2,6 +2,7 @@ data/*.jsonl
 data/*.json
 data/*.npz
 !data/.gitkeep
+!data/jobs_5000.jsonl
 *.tmp
 __pycache__/
 *.pyc
