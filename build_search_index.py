@@ -7,7 +7,7 @@ from knn.build_vectors import REQ_WEIGHT, requirements_text
 
 
 DATA_DIR = Path(__file__).resolve().parent / "knn" / "data"
-SOURCE_FILE = DATA_DIR / "cleaned_jobs.jsonl"
+SOURCE_FILE = DATA_DIR / "jobs_all.jsonl"
 INDEX_DIR = DATA_DIR / "search_index"
 
 
