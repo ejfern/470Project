@@ -15,11 +15,13 @@ def counts_to_text(word_counts):
         words.extend([word] * n)
     return " ".join(words)
 
-def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None):
+def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None, selected_type=None):
+    rows = list(range(len(jobs)))
+    
     if selected_locations:
         rows = [i for i, job in enumerate(jobs) if (job.get("location") or "").strip() in selected_locations]
-    else:
-        rows = list(range(len(jobs)))
+    if selected_type:
+        rows = [i for i in rows if jobs[i]["remoteLabel"] in selected_type]
     if not rows:
         return []
 
@@ -38,6 +40,13 @@ EMPLOYMENT_TYPES = {
     "Intern": "Internship",
     "Temporary": "Temporary",
 }
+
+def remote_label(value):
+    if value is True:
+        return "Remote"
+    if value is False:
+        return "On-Site"
+    return "Not specified"
 
 
 def company_from_url(url):
@@ -76,12 +85,14 @@ def load_jobs():
         job["company"] = company_from_url(job.get("jobUrl"))
         job["employmentType"] = EMPLOYMENT_TYPES.get(full.get("employmentType"), full.get("employmentType") or "")
         job["snippet"] = make_snippet(full.get("descriptionPlain") or "")
+        job["remoteLabel"] = remote_label(full.get("isRemote", job.get("isRemote")))
 
     locations = sorted({(job.get("location") or "").strip() for job in jobs} - {""})
+    types = sorted({job["remoteLabel"] for job in jobs})
 
     vectorizer, job_matrix = build_index([counts_to_text(job["word_counts"]) for job in jobs])
 
-    return jobs, locations, vectorizer, job_matrix
+    return jobs, locations, types, vectorizer, job_matrix
 
 
 def job_card(job):
@@ -148,7 +159,7 @@ st.markdown(
 )
 
 with st.spinner("Running jobs..."):
-    jobs, locations, vectorizer, job_matrix = load_jobs()
+    jobs, locations, types, vectorizer, job_matrix = load_jobs()
 
 with st.form("search_form", border=False):
     col_input, col_button = st.columns([4, 1], vertical_alignment="bottom")
@@ -160,14 +171,16 @@ if submitted:
     st.session_state.query = query
 
 
-loc_col, _ = st.columns([1, 2])
+loc_col, type_col, _ = st.columns([1, 1, 1])
 location = loc_col.selectbox("Location", ["All locations"] + locations)
+type = type_col.selectbox("Job Type", ["All"] + types)
 
 
 current_query = st.session_state.get("query", "").strip()
 if current_query:
-    selected = None if location == "All locations" else {location}
-    results = find_jobs(current_query, jobs, vectorizer, job_matrix, selected)
+    sel_loc = None if location == "All locations" else {location}
+    sel_type = None if type == "All" else {type}
+    results = find_jobs(current_query, jobs, vectorizer, job_matrix, sel_loc, sel_type)
 
     count = len(results)
     count_label = f"{count} result" + ("" if count == 1 else "s")
