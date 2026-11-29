@@ -10,12 +10,11 @@ from knn.preprocess import clean_description
 
 DATA_DIR = Path(__file__).resolve().parent / "knn" / "data"
 FULL_FILE = DATA_DIR / "cleaned_jobs.jsonl"
-JOBS_FILE = DATA_DIR / "jobs_5000.jsonl"
-NEW_FILE = DATA_DIR / "jobs_5000.new.jsonl"
-BACKUP_FILE = DATA_DIR / "jobs_5000.backup.jsonl"
+JOBS_FILE = DATA_DIR / "jobs_all.jsonl"
+NEW_FILE = DATA_DIR / "jobs_all.new.jsonl"
+BACKUP_FILE = DATA_DIR / "jobs_all.backup.jsonl"
 
 API_URL = "https://api.ashbyhq.com/posting-api/job-board/{}"
-MAX_JOBS = 5000
 DELAY_SECONDS = 0.5
 
 
@@ -84,11 +83,7 @@ def main():
                         continue
                     out.write(json.dumps(job) + "\n")
                     written += 1
-                    if written >= MAX_JOBS:
-                        break
             print(f"{len(used) + len(gone) + len(failed):>4} companies checked | {written:>4} jobs | {company}: {status}")
-            if written >= MAX_JOBS:
-                break
             time.sleep(DELAY_SECONDS)
 
     print()
@@ -97,7 +92,7 @@ def main():
     print(f"companies with no board: {len(gone)}")
     print(f"companies that failed:   {len(failed)} {failed[:10]}")
 
-    if failed or written == 0:
+    if written == 0:
         print(f"\nNot replacing {JOBS_FILE.name}. New data left in {NEW_FILE.name} to inspect.")
         return
 
