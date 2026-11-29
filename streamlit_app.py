@@ -1,6 +1,8 @@
 import html
 import json
 import pickle
+import string
+import urllib.parse
 from pathlib import Path
 import streamlit as st
 from scipy.sparse import load_npz
@@ -8,6 +10,13 @@ from bm25 import make_query_vector
 from dot_product import dot_product, rank_jobs
 
 INDEX_DIR = Path(__file__).resolve().parent / "knn" / "data" / "search_index"
+
+
+def counts_to_text(word_counts):
+    words = []
+    for word, n in word_counts.items():
+        words.extend([word] * n)
+    return " ".join(words)
 
 
 def find_jobs(user_query, jobs, vectorizer, job_matrix, selected_locations=None, selected_type=None):
@@ -45,6 +54,25 @@ def remote_label(value):
     return "Not specified"
 
 
+def company_from_url(url):
+    try:
+        slug = url.split("jobs.ashbyhq.com/")[1].split("/")[0]
+    except (AttributeError, IndexError):
+        return ""
+    name = urllib.parse.unquote(slug).replace("-", " ")
+    return name if name != name.lower() else string.capwords(name)
+
+
+def make_snippet(text, max_len=120):
+    for line in text.splitlines():
+        line = line.strip(" -•\t")
+        if len(line) >= 40 and not line.isupper():
+            if len(line) <= max_len:
+                return line
+            return line[:max_len].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
 @st.cache_resource(show_spinner=False)
 def load_jobs():
     with (INDEX_DIR / "jobs.json").open(encoding="utf-8") as source:
@@ -54,6 +82,7 @@ def load_jobs():
     job_matrix = load_npz(INDEX_DIR / "matrix.npz")
 
     for job in jobs:
+        job["company"] = company_from_url(job.get("jobUrl"))
         employment_type = job["employmentType"]
         job["employmentType"] = EMPLOYMENT_TYPES.get(employment_type, employment_type)
         job["remoteLabel"] = remote_label(job.get("isRemote"))
